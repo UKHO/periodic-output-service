@@ -28,7 +28,7 @@ namespace UKHO.PeriodicOutputService.Common.UnitTests.Services
         {
             fakeLogger = A.Fake<ILogger<SalesCatalogueService>>();
             fakeAuthScsTokenProvider = A.Fake<IAuthScsTokenProvider>();
-            fakeSaleCatalogueConfig = Options.Create(new SalesCatalogueConfiguration() { BaseUrl = "baseSCSUrl", ProductType = "Test", Version = "t1", CatalogueType = "essTest" });
+            fakeSaleCatalogueConfig = Options.Create(new SalesCatalogueConfiguration() { BaseUrl = "baseSCSUrl", ProductType = "Test", ProductTypeV2 = "s100", Version = "t1", Version2 = "V2", CatalogueType = "essTest" });
             fakeSalesCatalogueClient = A.Fake<ISalesCatalogueClient>();
             salesCatalogueService = new SalesCatalogueService(fakeLogger, fakeSaleCatalogueConfig, fakeAuthScsTokenProvider, fakeSalesCatalogueClient);
         }
@@ -173,6 +173,39 @@ namespace UKHO.PeriodicOutputService.Common.UnitTests.Services
                   && call.GetArgument<EventId>(1) == EventIds.ScsGetSalesCatalogueDataRequestCompleted.ToEventId()
                   && call.GetArgument<IEnumerable<KeyValuePair<string, object>>>(2).ToDictionary(c => c.Key, c => c.Value)["{OriginalFormat}"].ToString() == "Get catalogue data from SCS completed | {DateTime} | _X-Correlation-ID : {CorrelationId}"
                   ).MustHaveHappenedOnceExactly();
+        }
+
+        [Test]
+        public async Task WhenGetSalesCatalogueV2DataResponseCallsApi_ThenValidateCorrectParametersArePassed()
+        {
+            string actualAccessToken = "notRequiredDuringTesting";
+
+            string? accessTokenParam = null;
+            string? uriParam = null;
+            HttpMethod? httpMethodParam = null;
+            var scsResponse = new List<SalesCatalogueDataResponse>();
+            var jsonString = JsonConvert.SerializeObject(scsResponse);
+
+            A.CallTo(() => fakeAuthScsTokenProvider.GetManagedIdentityAuthAsync(A<string>.Ignored, A<string>.Ignored)).Returns(actualAccessToken);
+            var httpResponse = new HttpResponseMessage() { StatusCode = HttpStatusCode.OK, Content = new StreamContent(new MemoryStream(Encoding.UTF8.GetBytes(jsonString))) };
+            A.CallTo(() => fakeSalesCatalogueClient.CallSalesCatalogueServiceApi(A<HttpMethod>.Ignored, A<string>.Ignored, A<string>.Ignored, A<string>.Ignored))
+                .Invokes((HttpMethod method, string postBody, string accessToken, string uri) =>
+                {
+                    accessTokenParam = accessToken;
+                    uriParam = uri;
+                    httpMethodParam = method;
+                })
+                .Returns(httpResponse);
+
+            var response = await salesCatalogueService.GetSalesCatalogueV2Data();
+
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(response.ResponseCode, Is.EqualTo(HttpStatusCode.OK));
+                Assert.That(httpMethodParam, Is.EqualTo(HttpMethod.Get));
+                Assert.That(uriParam, Is.EqualTo($"{fakeSaleCatalogueConfig.Value.BaseUrl}/{fakeSaleCatalogueConfig.Value.Version2}/productData/{fakeSaleCatalogueConfig.Value.ProductTypeV2}/catalogue/{fakeSaleCatalogueConfig.Value.CatalogueType}"));
+                Assert.That(accessTokenParam, Is.EqualTo(actualAccessToken));
+            }
         }
         #endregion GetSalesCatalogueDataResponse
 

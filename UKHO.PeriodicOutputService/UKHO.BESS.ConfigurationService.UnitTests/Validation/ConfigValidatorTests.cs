@@ -54,6 +54,7 @@ namespace UKHO.BESS.ConfigurationService.UnitTests.Validation
         [Test]
         [TestCase("s63", "base", "key_Text", "avcs", "yes")]
         [TestCase("s57", "change", "Permit_xml", "blank", "YeS")]
+        [TestCase("s100", "base", "none", "query", "YES")]
         [TestCase("s57", "upDate", "noNe", "query", "YES")]
         public void WhenConfigContainsCaseInsensitiveValidAttributes_ThenNoValidationErrorsAreFound(string exchangeSetStandard, string type, string keyFileType, string readMeSearchFilter, string isEnabled)
         {
@@ -268,7 +269,7 @@ namespace UKHO.BESS.ConfigurationService.UnitTests.Validation
             TestValidationResult<BessConfig> result = configValidator.TestValidate(bessConfig);
 
             result.ShouldHaveValidationErrorFor(x => x.ExchangeSetStandard)
-                .WithErrorMessage("Attribute value is invalid. Expected value is either s63 or s57");
+                .WithErrorMessage("Attribute value is invalid. Expected value is either s63, s57 or s100");
         }
 
         [Test]

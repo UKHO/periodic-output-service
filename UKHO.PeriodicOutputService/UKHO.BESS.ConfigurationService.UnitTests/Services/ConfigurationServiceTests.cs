@@ -31,6 +31,8 @@ namespace UKHO.BESS.ConfigurationService.UnitTests.Services
 
         private const string ValidConfigWithoutMacroJson = "{\"NAME\":\"Xyz\",\"exchangeSetStandard\":\"s63\",\"exchangeSetLayout\":\"Standard\",\"EncCellNames\":[\"GB123456\",\"GB234567\",\"GB*\",\"GB1*\"],\"frequency\":\"15 16 2 2 *\",\"type\":\"BASE\",\"keyFileType\":\"NONE\",\"allowedUsers\":[\"User1\",\"User2\"],\"allowedUserGroups\":[\"UG1\",\"UG2\"],\"tags\":[{\"key\":\"Year\",\"value\":\"2025\"},{\"key\":\"key2\",\"value\":\"value2\"}],\"readMeSearchFilter\":\"\",\"batchExpiryInDays\":30,\"isEnabled\":\"yes\"}";
 
+        private const string ValidS100ConfigWithoutMacroJson = "{\"NAME\":\"Xyz\",\"exchangeSetStandard\":\"s100\",\"exchangeSetLayout\":\"Standard\",\"EncCellNames\":[\"GB123456\",\"GB234567\",\"GB*\",\"GB1*\"],\"frequency\":\"15 16 2 2 *\",\"type\":\"BASE\",\"keyFileType\":\"NONE\",\"allowedUsers\":[\"User1\",\"User2\"],\"allowedUserGroups\":[\"UG1\",\"UG2\"],\"tags\":[{\"key\":\"Year\",\"value\":\"2025\"},{\"key\":\"key2\",\"value\":\"value2\"}],\"readMeSearchFilter\":\"\",\"batchExpiryInDays\":30,\"isEnabled\":\"yes\"}";
+
         private const string ValidConfigWithEmptyOrNullKeyInTagsJson = "{\"NAME\":\"Xyz\",\"exchangeSetStandard\":\"s63\",\"exchangeSetLayout\":\"Standard\",\"EncCellNames\":[\"GB123456\",\"GB234567\",\"GB*\",\"GB1*\"],\"frequency\":\"15 16 2 2 *\",\"type\":\"BASE\",\"keyFileType\":\"NONE\",\"allowedUsers\":[\"User1\",\"User2\"],\"allowedUserGroups\":[\"UG1\",\"UG2\"],\"tags\":[{\"key\":\" \",\"value\":\"2025\"},{\"key\":\"key2\",\"value\":\"value2\"}],\"readMeSearchFilter\":\"\",\"batchExpiryInDays\":30,\"isEnabled\":\"yes\"}";
 
         private const string ValidConfigWithNullMacroValueJson = "{\"NAME\":\"Xyz\",\"exchangeSetStandard\":\"s63\",\"exchangeSetLayout\":\"Standard\",\"EncCellNames\":[\"GB123456\",\"GB234567\",\"GB*\",\"GB1*\"],\"frequency\":\"15 16 2 2 *\",\"type\":\"BASE\",\"keyFileType\":\"NONE\",\"allowedUsers\":[\"User1\",\"User2\"],\"allowedUserGroups\":[\"UG1\",\"UG2\"],\"tags\":[{\"key\":\"Year\",\"value\":null},{\"key\":\"key2\",\"value\":\"value2\"}],\"readMeSearchFilter\":\"\",\"batchExpiryInDays\":30,\"isEnabled\":\"yes\"}";
@@ -73,6 +75,35 @@ namespace UKHO.BESS.ConfigurationService.UnitTests.Services
 
             configurationService = new ConfigurationService.Services.ConfigurationService(fakeAzureBlobStorageClient, fakeAzureTableStorageHelper, fakeLogger, fakeConfigValidator, fakeSalesCatalogueService, fakeConfiguration, fakeAzureBlobStorageService, fakeMacroTransformer);
             dictionary = new Dictionary<string, string>();
+        }
+
+        [Test]
+        public async Task WhenAValidS100ConfigIsFound_ThenCallsGetSalesCatalogueV2Data()
+        {
+            A.CallTo(() => fakeAzureBlobStorageClient.GetConfigsInContainerAsync()).Returns(GetValidConfigsWithMacroExpressionJson(ValidS100ConfigWithoutMacroJson));
+            A.CallTo(() => fakeConfigValidator.Validate(A<BessConfig>.Ignored)).Returns(new ValidationResult(new List<ValidationFailure>()));
+            A.CallTo(() => fakeSalesCatalogueService.GetSalesCatalogueV2Data()).Returns(GetSalesCatalogueDataResponse());
+
+            var result = await configurationService.ProcessConfigsAsync();
+
+            Assert.That(result, Is.EqualTo("BESS configs processing completed"));
+            A.CallTo(() => fakeSalesCatalogueService.GetSalesCatalogueV2Data()).MustHaveHappenedOnceExactly();
+            A.CallTo(() => fakeSalesCatalogueService.GetSalesCatalogueData()).MustNotHaveHappened();
+        }
+
+        [Test]
+        public async Task WhenS100AndExistingStandardConfigsAreFound_ThenBothSalesCatalogueFlowsAreCalled()
+        {
+            A.CallTo(() => fakeAzureBlobStorageClient.GetConfigsInContainerAsync()).Returns(GetMixedStandardConfigFilesJson());
+            A.CallTo(() => fakeConfigValidator.Validate(A<BessConfig>.Ignored)).Returns(new ValidationResult(new List<ValidationFailure>()));
+            A.CallTo(() => fakeSalesCatalogueService.GetSalesCatalogueData()).Returns(GetSalesCatalogueDataResponse());
+            A.CallTo(() => fakeSalesCatalogueService.GetSalesCatalogueV2Data()).Returns(GetSalesCatalogueDataResponse());
+
+            var result = await configurationService.ProcessConfigsAsync();
+
+            Assert.That(result, Is.EqualTo("BESS configs processing completed"));
+            A.CallTo(() => fakeSalesCatalogueService.GetSalesCatalogueData()).MustHaveHappenedOnceExactly();
+            A.CallTo(() => fakeSalesCatalogueService.GetSalesCatalogueV2Data()).MustHaveHappenedOnceExactly();
         }
 
         [Test]
@@ -706,6 +737,14 @@ namespace UKHO.BESS.ConfigurationService.UnitTests.Services
         {
             dictionary.Add("Valid.json", ValidConfigWithoutMacroJson);
             dictionary.Add("Valid2.json", AnotherValidConfigJson);
+            return dictionary;
+        }
+
+        private Dictionary<string, string> GetMixedStandardConfigFilesJson()
+        {
+            var validS100ConfigWithUniqueName = ValidS100ConfigWithoutMacroJson.Replace("\"Xyz\"", "\"XyzS100\"");
+            dictionary.Add("ValidS63.json", ValidConfigWithoutMacroJson);
+            dictionary.Add("ValidS100.json", validS100ConfigWithUniqueName);
             return dictionary;
         }
 

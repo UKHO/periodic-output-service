@@ -30,11 +30,21 @@ namespace UKHO.PeriodicOutputService.Common.Services
 
         public async Task<SalesCatalogueDataResponse> GetSalesCatalogueData()
         {
+            return await GetSalesCatalogueDataAsync(salesCatalogueConfig.Value.Version, salesCatalogueConfig.Value.ProductType);
+        }
+
+        public async Task<SalesCatalogueDataResponse> GetSalesCatalogueV2Data()
+        {
+            return await GetSalesCatalogueDataAsync(salesCatalogueConfig.Value.Version2, salesCatalogueConfig.Value.ProductTypeV2);
+        }
+
+        private async Task<SalesCatalogueDataResponse> GetSalesCatalogueDataAsync(string version, string productType)
+        {
             logger.LogInformation(EventIds.ScsGetSalesCatalogueDataRequestStarted.ToEventId(), "Get catalogue data from SCS started | {DateTime} | _X-Correlation-ID : {CorrelationId}", DateTime.Now.ToUniversalTime(), CommonHelper.CorrelationID);
 
             var accessToken = await authScsTokenProvider.GetManagedIdentityAuthAsync(salesCatalogueConfig.Value.ResourceId);
 
-            var uri = $"{salesCatalogueConfig.Value.BaseUrl}/{salesCatalogueConfig.Value.Version}/productData/{salesCatalogueConfig.Value.ProductType}/catalogue/{salesCatalogueConfig.Value.CatalogueType}";
+            var uri = $"{salesCatalogueConfig.Value.BaseUrl}/{version}/productData/{productType}/catalogue/{salesCatalogueConfig.Value.CatalogueType}";
 
             var httpResponse = await salesCatalogueClient.CallSalesCatalogueServiceApi(HttpMethod.Get, null!, accessToken, uri);
 

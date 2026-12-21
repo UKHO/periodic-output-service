@@ -21,6 +21,7 @@ using UKHO.PeriodicOutputService.Common.Helpers;
 using UKHO.PeriodicOutputService.Common.Logging;
 using UKHO.PeriodicOutputService.Common.PermitDecryption;
 using UKHO.PeriodicOutputService.Common.Services;
+using UKHO.PeriodicOutputService.Common.Services.S100;
 using UKHO.PeriodicOutputService.Common.Utilities;
 using UKHO.Torus.Core;
 using UKHO.Torus.Enc.Core.EncCatalogue;
@@ -150,6 +151,7 @@ namespace UKHO.BESS.BuilderService
                  serviceCollection.AddSingleton<IAuthEssTokenProvider, AuthTokenProvider>();
                  serviceCollection.AddScoped<IBuilderService, Services.BuilderService>();
                  serviceCollection.AddScoped<IEssBuilderService, EssBuilderService>();
+                 serviceCollection.AddScoped<IS100EssBuilderService, S100EssBuilderService>();
                  serviceCollection.AddScoped<IFssService, FssService>();
                  serviceCollection.AddHttpClient();
 

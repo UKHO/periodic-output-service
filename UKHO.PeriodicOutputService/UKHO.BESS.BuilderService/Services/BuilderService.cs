@@ -22,12 +22,14 @@ using UKHO.PeriodicOutputService.Common.Models.Pks;
 using UKHO.PeriodicOutputService.Common.Models.TableEntities;
 using UKHO.PeriodicOutputService.Common.PermitDecryption;
 using UKHO.PeriodicOutputService.Common.Services;
+using UKHO.PeriodicOutputService.Common.Services.S100;
 
 namespace UKHO.BESS.BuilderService.Services
 {
     public class BuilderService : IBuilderService
     {
         private readonly IEssBuilderService essBuilderService;
+        private readonly IS100EssBuilderService s100EssBuilderService;
         private readonly IFssService fssService;
         private readonly IConfiguration configuration;
         private readonly IFileSystemHelper fileSystemHelper;
@@ -48,7 +50,7 @@ namespace UKHO.BESS.BuilderService.Services
         private const string BESSFOLDERNAME = "BessFolderName";
         private const string HOME = "HOME";
 
-        public BuilderService(IEssBuilderService essBuilderService, IFssService fssService, IConfiguration configuration,
+        public BuilderService(IEssBuilderService essBuilderService, IS100EssBuilderService s100EssBuilderService, IFssService fssService, IConfiguration configuration,
             IFileSystemHelper fileSystemHelper, ILogger<BuilderService> logger,
             IAzureTableStorageHelper azureTableStorageHelper,
             IOptions<FssApiConfiguration> fssApiConfig, IPksService pksService,
@@ -56,6 +58,7 @@ namespace UKHO.BESS.BuilderService.Services
             IAzureBlobStorageClient azureBlobStorageClient)
         {
             this.essBuilderService = essBuilderService ?? throw new ArgumentNullException(nameof(essBuilderService));
+            this.s100EssBuilderService = s100EssBuilderService ?? throw new ArgumentNullException(nameof(s100EssBuilderService));
             this.fssService = fssService ?? throw new ArgumentNullException(nameof(fssService));
             this.configuration = configuration;
             this.fileSystemHelper = fileSystemHelper ?? throw new ArgumentNullException(nameof(fileSystemHelper));
@@ -254,21 +257,44 @@ namespace UKHO.BESS.BuilderService.Services
         private async Task<string> RequestExchangeSetAsync(ConfigQueueMessage configQueueMessage, MessageDetail messageDetail)
         {
             ExchangeSetResponseModel exchangeSetResponseModel = new();
-            if (configQueueMessage.Type == BessType.BASE.ToString())
-            {
-                exchangeSetResponseModel = await essBuilderService.PostProductIdentifiersData((List<string>)messageDetail.EncCellNames, configQueueMessage.ExchangeSetStandard, configQueueMessage.ExchangeSetLayout, configQueueMessage.CorrelationId);
-            }
-            else if (configQueueMessage.Type == BessType.UPDATE.ToString() ||
-                     configQueueMessage.Type == BessType.CHANGE.ToString())
-            {
-                var productVersionEntities = await azureTableStorageHelper.GetLatestBessProductVersionDetailsAsync();
 
-                var productVersions = GetProductVersionsFromEntities(productVersionEntities, messageDetail.EncCellNames, configQueueMessage.Name, configQueueMessage.ExchangeSetStandard);
-
-                exchangeSetResponseModel = await essBuilderService.GetProductDataProductVersions(new ProductVersionsRequest
+            if (!string.Equals(configQueueMessage.ExchangeSetStandard, ExchangeSetStandard.S100.ToString(), StringComparison.OrdinalIgnoreCase))
+            {
+                if (configQueueMessage.Type == BessType.BASE.ToString())
                 {
-                    ProductVersions = productVersions
-                }, configQueueMessage.ExchangeSetStandard, configQueueMessage.ExchangeSetLayout, configQueueMessage.CorrelationId);
+                    exchangeSetResponseModel = await essBuilderService.PostProductIdentifiersData((List<string>)messageDetail.EncCellNames, configQueueMessage.ExchangeSetStandard, configQueueMessage.ExchangeSetLayout, configQueueMessage.CorrelationId);
+                }
+                else if (configQueueMessage.Type == BessType.UPDATE.ToString() ||
+                         configQueueMessage.Type == BessType.CHANGE.ToString())
+                {
+                    var productVersionEntities = await azureTableStorageHelper.GetLatestBessProductVersionDetailsAsync();
+
+                    var productVersions = GetProductVersionsFromEntities(productVersionEntities, messageDetail.EncCellNames, configQueueMessage.Name, configQueueMessage.ExchangeSetStandard);
+
+                    exchangeSetResponseModel = await essBuilderService.GetProductDataProductVersions(new ProductVersionsRequest
+                    {
+                        ProductVersions = productVersions
+                    }, configQueueMessage.ExchangeSetStandard, configQueueMessage.ExchangeSetLayout, configQueueMessage.CorrelationId);
+                }
+            }
+            else
+            {
+                if (configQueueMessage.Type == BessType.BASE.ToString())
+                {
+                    exchangeSetResponseModel = await s100EssBuilderService.PostProductIdentifiersData((List<string>)messageDetail.EncCellNames, configQueueMessage.ExchangeSetStandard, configQueueMessage.ExchangeSetLayout, configQueueMessage.CorrelationId);
+                }
+                //else if (configQueueMessage.Type == BessType.UPDATE.ToString() ||
+                //         configQueueMessage.Type == BessType.CHANGE.ToString())
+                //{
+                //    var productVersionEntities = await azureTableStorageHelper.GetLatestBessProductVersionDetailsAsync();
+
+                //    var productVersions = GetProductVersionsFromEntities(productVersionEntities, messageDetail.EncCellNames, configQueueMessage.Name, configQueueMessage.ExchangeSetStandard);
+
+                //    exchangeSetResponseModel = await essBuilderService.GetProductDataProductVersions(new ProductVersionsRequest
+                //    {
+                //        ProductVersions = productVersions
+                //    }, configQueueMessage.ExchangeSetStandard, configQueueMessage.ExchangeSetLayout, configQueueMessage.CorrelationId);
+                //}
             }
 
             logger.LogInformation(EventIds.ProductsFetchedFromESS.ToEventId(),

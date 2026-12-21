@@ -147,9 +147,7 @@ namespace UKHO.BESS.ConfigurationService.Services
 
                 if (bessConfigs.Any())
                 {
-                    var salesCatalogueDataResponse = await salesCatalogueService.GetSalesCatalogueData();
-
-                    await CheckConfigFrequencyAndSaveQueueDetailsAsync(bessConfigs, salesCatalogueDataResponse.ResponseBody);
+                    await ProcessConfigsByExchangeSetStandardAsync(bessConfigs);
                 }
 
                 logger.LogInformation(EventIds.BessConfigsProcessingCompleted.ToEventId(), "BESS configs processing completed | _X-Correlation-ID : {CorrelationId}", CommonHelper.CorrelationID);
@@ -159,6 +157,29 @@ namespace UKHO.BESS.ConfigurationService.Services
             {
                 logger.LogError(EventIds.BessConfigsProcessingFailed.ToEventId(), "BESS configs processing failed with Exception Message : {Message} | StackTrace : {StackTrace} | _X-Correlation-ID : {CorrelationId}", ex.Message, ex.StackTrace, CommonHelper.CorrelationID);
                 throw;
+            }
+        }
+
+        private async Task ProcessConfigsByExchangeSetStandardAsync(IList<BessConfig> bessConfigs)
+        {
+            var s100Configs = bessConfigs
+                .Where(config => string.Equals(config.ExchangeSetStandard, ExchangeSetStandard.S100.ToString(), StringComparison.OrdinalIgnoreCase))
+                .ToList();
+
+            var existingStandardConfigs = bessConfigs
+                .Where(config => !string.Equals(config.ExchangeSetStandard, ExchangeSetStandard.S100.ToString(), StringComparison.OrdinalIgnoreCase))
+                .ToList();
+
+            if (existingStandardConfigs.Any())
+            {
+                var salesCatalogueDataResponse = await salesCatalogueService.GetSalesCatalogueData();
+                await CheckConfigFrequencyAndSaveQueueDetailsAsync(existingStandardConfigs, salesCatalogueDataResponse.ResponseBody);
+            }
+
+            if (s100Configs.Any())
+            {
+                var salesCatalogueDataResponse = await salesCatalogueService.GetSalesCatalogueV2Data();
+                await CheckConfigFrequencyAndSaveQueueDetailsAsync(s100Configs, salesCatalogueDataResponse.ResponseBody);
             }
         }
 

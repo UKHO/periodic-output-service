@@ -2,5 +2,6 @@
 public enum ExchangeSetStandard
 {
     S57 = 1,
-    S63 = 2
+    S63 = 2,
+    S100 = 3
 }

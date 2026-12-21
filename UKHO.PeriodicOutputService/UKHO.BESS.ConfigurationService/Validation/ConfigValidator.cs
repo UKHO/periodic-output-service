@@ -29,7 +29,7 @@ namespace UKHO.BESS.ConfigurationService.Validation
                 {
                     RuleFor(config => config.ExchangeSetStandard)
                         .Must(exchangeSetStandard => IsValidExchangeSetStandard(exchangeSetStandard.ToUpper()))
-                        .WithMessage("Attribute value is invalid. Expected value is either s63 or s57");
+                        .WithMessage("Attribute value is invalid. Expected value is either s63, s57 or s100");
                 });
 
             RuleFor(config => config.ExchangeSetLayout)

@@ -20,6 +20,7 @@ using UKHO.PeriodicOutputService.Common.Models.Pks;
 using UKHO.PeriodicOutputService.Common.Models.TableEntities;
 using UKHO.PeriodicOutputService.Common.PermitDecryption;
 using UKHO.PeriodicOutputService.Common.Services;
+using UKHO.PeriodicOutputService.Common.Services.S100;
 
 namespace UKHO.BESS.BuilderService.UnitTests.Services
 {
@@ -28,6 +29,7 @@ namespace UKHO.BESS.BuilderService.UnitTests.Services
     {
         private IBuilderService builderService;
         private IEssBuilderService fakeEssBuilderService;
+        private IS100EssBuilderService fakeS100EssBuilderService;
         private IFssService fakeFssService;
         private IFileSystemHelper fakeFileSystemHelper;
         private ILogger<BuilderService.Services.BuilderService> fakeLogger;
@@ -68,6 +70,7 @@ namespace UKHO.BESS.BuilderService.UnitTests.Services
             });
 
             fakeEssBuilderService = A.Fake<IEssBuilderService>();
+            fakeS100EssBuilderService = A.Fake<IS100EssBuilderService>();
             fakeFssService = A.Fake<IFssService>();
             fakeFileSystemHelper = A.Fake<IFileSystemHelper>();
             fakeLogger = A.Fake<ILogger<BuilderService.Services.BuilderService>>();
@@ -80,7 +83,7 @@ namespace UKHO.BESS.BuilderService.UnitTests.Services
             fakePksService = A.Fake<IPksService>();
             fakeCatalog031Helper = A.Fake<ICatalog031Helper>();
             fakeAzureBlobStorageClient = A.Fake<IAzureBlobStorageClient>();
-            builderService = new BuilderService.Services.BuilderService(fakeEssBuilderService, fakeFssService, fakeConfiguration, fakeFileSystemHelper, fakeLogger, fakeAzureTableStorageHelper, fakeFssApiConfiguration, fakePksService, fakePermitDecryption, fakeCatalog031Helper, fakeAzureBlobStorageClient);
+            builderService = new BuilderService.Services.BuilderService(fakeEssBuilderService, fakeS100EssBuilderService, fakeFssService, fakeConfiguration, fakeFileSystemHelper, fakeLogger, fakeAzureTableStorageHelper, fakeFssApiConfiguration, fakePksService, fakePermitDecryption, fakeCatalog031Helper, fakeAzureBlobStorageClient);
 
             var fakeBlobClient = A.Fake<BlobClient>();
             var messageDetail = GetMessageDetail(BessType.BASE);
@@ -102,43 +105,47 @@ namespace UKHO.BESS.BuilderService.UnitTests.Services
         [Test]
         public void WhenParameterIsNull_ThenConstructorThrowsArgumentNullException()
         {
-            Action nullEssBuilderService = () => new BuilderService.Services.BuilderService(null, fakeFssService, fakeConfiguration, fakeFileSystemHelper, fakeLogger, fakeAzureTableStorageHelper, fakeFssApiConfiguration, fakePksService, fakePermitDecryption, fakeCatalog031Helper, fakeAzureBlobStorageClient);
+            Action nullEssBuilderService = () => new BuilderService.Services.BuilderService(null, fakeS100EssBuilderService, fakeFssService, fakeConfiguration, fakeFileSystemHelper, fakeLogger, fakeAzureTableStorageHelper, fakeFssApiConfiguration, fakePksService, fakePermitDecryption, fakeCatalog031Helper, fakeAzureBlobStorageClient);
             var exception = Assert.Throws<ArgumentNullException>(nullEssBuilderService);
             Assert.That(exception.ParamName, Is.EqualTo("essBuilderService"));
 
-            Action nullFssService = () => new BuilderService.Services.BuilderService(fakeEssBuilderService, null, fakeConfiguration, fakeFileSystemHelper, fakeLogger, fakeAzureTableStorageHelper, fakeFssApiConfiguration, fakePksService, fakePermitDecryption, fakeCatalog031Helper, fakeAzureBlobStorageClient);
+            Action nullS100EssBuilderService = () => new BuilderService.Services.BuilderService(fakeEssBuilderService, null, fakeFssService, fakeConfiguration, fakeFileSystemHelper, fakeLogger, fakeAzureTableStorageHelper, fakeFssApiConfiguration, fakePksService, fakePermitDecryption, fakeCatalog031Helper, fakeAzureBlobStorageClient);
+            exception = Assert.Throws<ArgumentNullException>(nullS100EssBuilderService);
+            Assert.That(exception.ParamName, Is.EqualTo("s100EssBuilderService"));
+
+            Action nullFssService = () => new BuilderService.Services.BuilderService(fakeEssBuilderService, fakeS100EssBuilderService, null, fakeConfiguration, fakeFileSystemHelper, fakeLogger, fakeAzureTableStorageHelper, fakeFssApiConfiguration, fakePksService, fakePermitDecryption, fakeCatalog031Helper, fakeAzureBlobStorageClient);
             exception = Assert.Throws<ArgumentNullException>(nullFssService);
             Assert.That(exception.ParamName, Is.EqualTo("fssService"));
 
-            Action nullFileSystemHelper = () => new BuilderService.Services.BuilderService(fakeEssBuilderService, fakeFssService, fakeConfiguration, null, fakeLogger, fakeAzureTableStorageHelper, fakeFssApiConfiguration, fakePksService, fakePermitDecryption, fakeCatalog031Helper, fakeAzureBlobStorageClient);
+            Action nullFileSystemHelper = () => new BuilderService.Services.BuilderService(fakeEssBuilderService, fakeS100EssBuilderService, fakeFssService, fakeConfiguration, null, fakeLogger, fakeAzureTableStorageHelper, fakeFssApiConfiguration, fakePksService, fakePermitDecryption, fakeCatalog031Helper, fakeAzureBlobStorageClient);
             exception = Assert.Throws<ArgumentNullException>(nullFileSystemHelper);
             Assert.That(exception.ParamName, Is.EqualTo("fileSystemHelper"));
 
-            Action nullLogger = () => new BuilderService.Services.BuilderService(fakeEssBuilderService, fakeFssService, fakeConfiguration, fakeFileSystemHelper, null, fakeAzureTableStorageHelper, fakeFssApiConfiguration, fakePksService, fakePermitDecryption, fakeCatalog031Helper, fakeAzureBlobStorageClient);
+            Action nullLogger = () => new BuilderService.Services.BuilderService(fakeEssBuilderService, fakeS100EssBuilderService, fakeFssService, fakeConfiguration, fakeFileSystemHelper, null, fakeAzureTableStorageHelper, fakeFssApiConfiguration, fakePksService, fakePermitDecryption, fakeCatalog031Helper, fakeAzureBlobStorageClient);
             exception = Assert.Throws<ArgumentNullException>(nullLogger);
             Assert.That(exception.ParamName, Is.EqualTo("logger"));
 
-            Action nullAzureTableStorageHelper = () => new BuilderService.Services.BuilderService(fakeEssBuilderService, fakeFssService, fakeConfiguration, fakeFileSystemHelper, fakeLogger, null, fakeFssApiConfiguration, fakePksService, fakePermitDecryption, fakeCatalog031Helper, fakeAzureBlobStorageClient);
+            Action nullAzureTableStorageHelper = () => new BuilderService.Services.BuilderService(fakeEssBuilderService, fakeS100EssBuilderService, fakeFssService, fakeConfiguration, fakeFileSystemHelper, fakeLogger, null, fakeFssApiConfiguration, fakePksService, fakePermitDecryption, fakeCatalog031Helper, fakeAzureBlobStorageClient);
             exception = Assert.Throws<ArgumentNullException>(nullAzureTableStorageHelper);
             Assert.That(exception.ParamName, Is.EqualTo("azureTableStorageHelper"));
 
-            Action nullFssApiConfiguration = () => new BuilderService.Services.BuilderService(fakeEssBuilderService, fakeFssService, fakeConfiguration, fakeFileSystemHelper, fakeLogger, fakeAzureTableStorageHelper, null, fakePksService, fakePermitDecryption, fakeCatalog031Helper, fakeAzureBlobStorageClient);
+            Action nullFssApiConfiguration = () => new BuilderService.Services.BuilderService(fakeEssBuilderService, fakeS100EssBuilderService, fakeFssService, fakeConfiguration, fakeFileSystemHelper, fakeLogger, fakeAzureTableStorageHelper, null, fakePksService, fakePermitDecryption, fakeCatalog031Helper, fakeAzureBlobStorageClient);
             exception = Assert.Throws<ArgumentNullException>(nullFssApiConfiguration);
             Assert.That(exception.ParamName, Is.EqualTo("fssApiConfig"));
 
-            Action nullPksService = () => new BuilderService.Services.BuilderService(fakeEssBuilderService, fakeFssService, fakeConfiguration, fakeFileSystemHelper, fakeLogger, fakeAzureTableStorageHelper, fakeFssApiConfiguration, null, fakePermitDecryption, fakeCatalog031Helper, fakeAzureBlobStorageClient);
+            Action nullPksService = () => new BuilderService.Services.BuilderService(fakeEssBuilderService, fakeS100EssBuilderService, fakeFssService, fakeConfiguration, fakeFileSystemHelper, fakeLogger, fakeAzureTableStorageHelper, fakeFssApiConfiguration, null, fakePermitDecryption, fakeCatalog031Helper, fakeAzureBlobStorageClient);
             exception = Assert.Throws<ArgumentNullException>(nullPksService);
             Assert.That(exception.ParamName, Is.EqualTo("pksService"));
 
-            Action nullPermitDecryption = () => new BuilderService.Services.BuilderService(fakeEssBuilderService, fakeFssService, fakeConfiguration, fakeFileSystemHelper, fakeLogger, fakeAzureTableStorageHelper, fakeFssApiConfiguration, fakePksService, null, fakeCatalog031Helper, fakeAzureBlobStorageClient);
+            Action nullPermitDecryption = () => new BuilderService.Services.BuilderService(fakeEssBuilderService, fakeS100EssBuilderService, fakeFssService, fakeConfiguration, fakeFileSystemHelper, fakeLogger, fakeAzureTableStorageHelper, fakeFssApiConfiguration, fakePksService, null, fakeCatalog031Helper, fakeAzureBlobStorageClient);
             exception = Assert.Throws<ArgumentNullException>(nullPermitDecryption);
             Assert.That(exception.ParamName, Is.EqualTo("permitDecryption"));
 
-            Action nullCatalog031Helper = () => new BuilderService.Services.BuilderService(fakeEssBuilderService, fakeFssService, fakeConfiguration, fakeFileSystemHelper, fakeLogger, fakeAzureTableStorageHelper, fakeFssApiConfiguration, fakePksService, fakePermitDecryption, null, fakeAzureBlobStorageClient);
+            Action nullCatalog031Helper = () => new BuilderService.Services.BuilderService(fakeEssBuilderService, fakeS100EssBuilderService, fakeFssService, fakeConfiguration, fakeFileSystemHelper, fakeLogger, fakeAzureTableStorageHelper, fakeFssApiConfiguration, fakePksService, fakePermitDecryption, null, fakeAzureBlobStorageClient);
             exception = Assert.Throws<ArgumentNullException>(nullCatalog031Helper);
             Assert.That(exception.ParamName, Is.EqualTo("catalog031Helper"));
 
-            Action nullAzureBlobStorageClient = () => new BuilderService.Services.BuilderService(fakeEssBuilderService, fakeFssService, fakeConfiguration, fakeFileSystemHelper, fakeLogger, fakeAzureTableStorageHelper, fakeFssApiConfiguration, fakePksService, fakePermitDecryption, fakeCatalog031Helper, null);
+            Action nullAzureBlobStorageClient = () => new BuilderService.Services.BuilderService(fakeEssBuilderService, fakeS100EssBuilderService, fakeFssService, fakeConfiguration, fakeFileSystemHelper, fakeLogger, fakeAzureTableStorageHelper, fakeFssApiConfiguration, fakePksService, fakePermitDecryption, fakeCatalog031Helper, null);
             exception = Assert.Throws<ArgumentNullException>(nullAzureBlobStorageClient);
             Assert.That(exception.ParamName, Is.EqualTo("azureBlobStorageClient"));
         }

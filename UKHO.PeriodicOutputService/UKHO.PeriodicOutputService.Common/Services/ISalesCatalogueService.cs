@@ -7,6 +7,8 @@ namespace UKHO.PeriodicOutputService.Common.Services
     {
         public Task<SalesCatalogueDataResponse> GetSalesCatalogueData();
 
+        public Task<SalesCatalogueDataResponse> GetSalesCatalogueV2Data();
+
         public Task<SalesCatalogueResponse> PostProductVersionsAsync(List<ProductVersion> productVersions);
     }
 }
