@@ -35,7 +35,7 @@ namespace UKHO.PeriodicOutputService.Common.Services
 
         public async Task<SalesCatalogueDataResponse> GetSalesCatalogueV2Data()
         {
-            return await GetSalesCatalogueDataAsync(salesCatalogueConfig.Value.Version2, salesCatalogueConfig.Value.ProductTypeV2);
+            return await GetSalesCatalogueV2DataAsync(salesCatalogueConfig.Value.Version2, salesCatalogueConfig.Value.ProductTypeV2);
         }
 
         private async Task<SalesCatalogueDataResponse> GetSalesCatalogueDataAsync(string version, string productType)
@@ -45,6 +45,22 @@ namespace UKHO.PeriodicOutputService.Common.Services
             var accessToken = await authScsTokenProvider.GetManagedIdentityAuthAsync(salesCatalogueConfig.Value.ResourceId);
 
             var uri = $"{salesCatalogueConfig.Value.BaseUrl}/{version}/productData/{productType}/catalogue/{salesCatalogueConfig.Value.CatalogueType}";
+
+            var httpResponse = await salesCatalogueClient.CallSalesCatalogueServiceApi(HttpMethod.Get, null!, accessToken, uri);
+
+            var response = await CreateSalesCatalogueDataResponse(httpResponse);
+
+            logger.LogInformation(EventIds.ScsGetSalesCatalogueDataRequestCompleted.ToEventId(), "Get catalogue data from SCS completed | {DateTime} | _X-Correlation-ID : {CorrelationId}", DateTime.Now.ToUniversalTime(), CommonHelper.CorrelationID);
+            return response;
+        }
+
+        private async Task<SalesCatalogueDataResponse> GetSalesCatalogueV2DataAsync(string version, string productType)
+        {
+            logger.LogInformation(EventIds.ScsGetSalesCatalogueDataRequestStarted.ToEventId(), "Get catalogue data from SCS started | {DateTime} | _X-Correlation-ID : {CorrelationId}", DateTime.Now.ToUniversalTime(), CommonHelper.CorrelationID);
+
+            var accessToken = await authScsTokenProvider.GetManagedIdentityAuthAsync(salesCatalogueConfig.Value.ResourceId);
+
+            var uri = $"{salesCatalogueConfig.Value.BaseUrl}/v2/catalogues/{productType}/basic";
 
             var httpResponse = await salesCatalogueClient.CallSalesCatalogueServiceApi(HttpMethod.Get, null!, accessToken, uri);
 

@@ -900,6 +900,38 @@ namespace UKHO.BESS.ConfigurationService.UnitTests.Services
             Assert.That(result);
         }
 
+        [TestCase(BessType.BASE)]
+        [TestCase(BessType.UPDATE)]
+        [TestCase(BessType.CHANGE)]
+        public async Task WhenExchangeSetStandardIsS100AndFileSizeIsNull_ThenFileSizeLogicIsSkippedAndMessageAddedToQueue(BessType bessType)
+        {
+            var configs = GetFakeConfigurationSetting(bessType);
+            foreach (var config in configs)
+            {
+                config.ExchangeSetStandard = "s100";
+            }
+
+            var salesCatalogueProducts = GetFakeSalesCatalogueDataProductResponse();
+            foreach (var product in salesCatalogueProducts)
+            {
+                product.FileSize = null;
+            }
+
+            A.CallTo(() => fakeAzureTableStorageHelper.GetScheduleDetailAsync("BESS-1")).Returns(GetFakeScheduleDetailsToAddInQueue());
+            A.CallTo(() => fakeAzureBlobStorageService.SetConfigQueueMessageModelAndAddToQueueAsync(A<BessConfig>.Ignored, A<IEnumerable<string>>.Ignored, A<long?>.Ignored)).Returns(true);
+
+            bool result = await configurationService.CheckConfigFrequencyAndSaveQueueDetailsAsync(configs, salesCatalogueProducts);
+
+            Assert.That(result);
+
+            A.CallTo(() => fakeAzureBlobStorageService.SetConfigQueueMessageModelAndAddToQueueAsync(A<BessConfig>.Ignored, A<IEnumerable<string>>.Ignored, 0)).MustHaveHappened();
+            A.CallTo(() => fakeSalesCatalogueService.PostProductVersionsAsync(A<List<ProductVersion>>.Ignored)).MustNotHaveHappened();
+            A.CallTo(fakeLogger).Where(call =>
+                call.Method.Name == "Log"
+                && call.GetArgument<EventId>(1) == EventIds.BaseExchangeSetSizeCalculated.ToEventId()
+            ).MustNotHaveHappened();
+        }
+
         [Test]
         public async Task WhenCheckConfigFrequencyAndSaveQueueDetailsAsyncIsSuccessfulAndScheduleDetailsNotAddedToQueue_ThenReturnsTrue()
         {

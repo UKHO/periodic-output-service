@@ -283,6 +283,9 @@ namespace UKHO.BESS.ConfigurationService.Services
 
                         long totalFileSize = 0;
 
+                        //Sales catalogue does not return file size for S100, so size calculation and threshold check are skipped
+                        if (!string.Equals(config.ExchangeSetStandard, ExchangeSetStandard.S100.ToString(), StringComparison.OrdinalIgnoreCase))
+                        {
                         totalFileSize = GetTotalFileSizeForBase(encCells);
                         
                         var fileSizeInMb = CommonHelper.ConvertBytesToMegabytes(totalFileSize!);
@@ -310,6 +313,7 @@ namespace UKHO.BESS.ConfigurationService.Services
                                     Math.Round(fileSizeInMb, 2), BESSize, config.Type, config.FileName, CommonHelper.CorrelationID);
                                 continue;
                             }
+                        }
                         }
 
                         //--save details to message queue --
